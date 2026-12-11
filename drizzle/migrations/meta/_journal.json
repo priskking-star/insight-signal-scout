@@ -8,6 +8,13 @@
       "when": 1796977620811,
       "tag": "0000_veritas_core",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796978445934,
+      "tag": "0001_admins",
+      "breakpoints": true
     }
   ]
 }

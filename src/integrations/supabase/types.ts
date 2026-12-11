@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admins_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "app_users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage: {
         Row: {
           created_at: string
@@ -46,6 +70,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      app_settings: {
+        Row: {
+          default_daily_limit: number
+          id: number
+          registrations_open: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          default_daily_limit?: number
+          id?: number
+          registrations_open?: boolean
+        }
+        Update: {
+          default_daily_limit?: number
+          id?: number
+          registrations_open?: boolean
+        }
+        Relationships: []
       }
       app_users: {
         Row: {
