@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
-type SessionData = { sid?: string; pending?: { phone: string; purpose: "register" | "login"; country: string; name?: string } };
+type SessionData = { sid?: string | undefined; pending?: { phone: string; purpose: "register" | "login"; country: string; name?: string } | undefined };
 
 export function sessionConfig() {
   const password = process.env["SESSION_SECRET"];

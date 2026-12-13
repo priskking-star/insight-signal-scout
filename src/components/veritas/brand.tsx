@@ -1,0 +1,2 @@
+import { Link } from '@tanstack/react-router';
+export function Brand() { return <Link to="/" className="brand" aria-label="Veritas AI home"><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M5 8l11 18L27 8M12 8l4 7 4-7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>veritas<span className="brand-ai">AI</span></span></Link>; }

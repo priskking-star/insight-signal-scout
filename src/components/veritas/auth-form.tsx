@@ -1,0 +1,29 @@
+import { useEffect, useState, useMemo } from 'react';
+import { Link, useNavigate, useHydrated } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { useMutation } from '@tanstack/react-query';
+import { ArrowRight, ArrowLeft, ShieldCheck, Search, ChevronDown, Loader2, Phone, LockKeyhole, Globe2 } from 'lucide-react';
+import { requestOtp, getChallenge } from '@/lib/auth.functions';
+import { countries, toE164 } from '@/lib/phone';
+import { Brand } from './brand';
+
+async function solve(challenge: string, difficulty: number) {
+ const enc = new TextEncoder();
+ for (let nonce=0; nonce<2_000_000; nonce++) {
+  const hash = await crypto.subtle.digest('SHA-256', enc.encode(challenge+String(nonce)));
+  const hex = Array.from(new Uint8Array(hash)).map(n=>n.toString(16).padStart(2,'0')).join('');
+  if(hex.startsWith('0'.repeat(difficulty))) return String(nonce);
+ }
+ throw new Error('Security check could not complete. Please retry.');
+}
+export function AuthForm({ purpose }: { purpose: 'register' | 'login' }) {
+ const navigate=useNavigate();const hydrated=useHydrated();
+ const [country,setCountry]=useState('US'),[phone,setPhone]=useState(''),[name,setName]=useState(''),[open,setOpen]=useState(false),[search,setSearch]=useState(''),[error,setError]=useState(''),[phase,setPhase]=useState('');
+ const all=useMemo(()=>countries(),[]);const selected=all.find(c=>c.code===country) ?? all[0];
+ const challenge=useServerFn(getChallenge), send=useServerFn(requestOtp);
+ const mutation=useMutation({mutationFn:async()=>{ setError('');const normalized=toE164(country,phone);if(!normalized) throw new Error('Enter a valid phone number for the selected country.');setPhase('Completing security check…');const c=await challenge();const nonce=await solve(c.challenge,c.difficulty);setPhase('Requesting your verification code…');return send({data:{purpose,country,phone,name,challenge:c.challenge,nonce}});},onSuccess:async r=>{if(r.ok) await navigate({to:'/verify'});else setError(r.error);},onError:e=>setError(e instanceof Error ? e.message : 'Could not send a code. Please try again.')});
+ return <div className="auth-page"><div className="auth-top"><Brand/><Link to="/" className="back-link"><ArrowLeft size={14}/> Back to home</Link></div><div className="auth-layout"><section className="auth-story"><div className="section-kicker">A CLEARER WAY TO THINK</div><h1>Your ideas.<br/>Your questions.<br/><span>Your workspace.</span></h1><p>Make sense of complex information with answers grounded in your content.</p><div className="auth-story-points"><span><Globe2/> Built for an international community</span><span><ShieldCheck/> Conversations that stay private</span><span><LockKeyhole/> Secure, passwordless access</span></div><div className="auth-quote">“Understanding begins with<br/>a better question.”</div></section><section className="auth-card"><div className="auth-icon"><Phone size={23}/></div><div className="section-kicker">{purpose==='register'?'WELCOME TO VERITAS AI':'YOUR WORKSPACE IS WAITING'}</div><h2>{purpose==='register'?'Create your account':'Welcome back'}</h2><p>{purpose==='register'?'A phone number. A verification code. A new perspective.':'Sign in securely with your verified phone number.'}</p><form onSubmit={e=>{e.preventDefault();mutation.mutate();}}>
+ {purpose==='register'&&<label className="field-label">Display name <span>(optional)</span><input value={name} onChange={e=>setName(e.target.value)} placeholder="What should we call you?" maxLength={60} autoComplete="name"/></label>}
+ <div className="field-label">Country<div className="country-picker"><button type="button" className="country-trigger" aria-label="Select country" aria-expanded={open} onClick={()=>setOpen(!open)}><span className="country-code">{country}</span><span>{selected?.name}</span><span className="dial-code">{selected?.dial}</span><ChevronDown size={15}/></button>{open&&<div className="country-menu"><div className="country-search"><Search size={15}/><input aria-label="Search countries" placeholder="Search country or calling code" value={search} onChange={e=>setSearch(e.target.value)} autoFocus/></div><div className="country-options">{all.filter(c=>(c.name+' '+c.dial+' '+c.code).toLowerCase().includes(search.toLowerCase())).map(c=><button type="button" key={c.code} onClick={()=>{setCountry(c.code);setOpen(false);setSearch('');}}><span className="country-code">{c.code}</span><span>{c.name}</span><span className="dial-code">{c.dial}</span></button>)}</div></div>}</div></div>
+ <label className="field-label">Phone number<div className="phone-input"><span>{selected?.dial}</span><input aria-label="Phone number" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="Your mobile number" value={phone} onChange={e=>setPhone(e.target.value)} maxLength={30}/></div></label><p className="field-hint">We’ll send a one-time code via SMS. Carrier charges may apply.</p>{error&&<div role="alert" className="form-error">{error}</div>}<button className="btn btn-primary auth-submit" disabled={!hydrated||mutation.isPending}>{mutation.isPending?<><Loader2 size={17} className="spin"/>{phase}</>:<>{purpose==='register'?'Create account':'Send verification code'}<ArrowRight size={17}/></>}</button><div className="security-hint"><ShieldCheck size={14}/> Encrypted sessions. No password required.</div></form><div className="auth-switch">{purpose==='register'?'Already have an account?':'New to Veritas AI?'} <Link to={purpose==='register'?'/login':'/register'}>{purpose==='register'?'Log in':'Create an account'}<ArrowRight size={12}/></Link></div><p className="auth-legal">By continuing, you agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p></section></div><div className="auth-bottom">© {new Date().getFullYear()} Veritas AI <span>Clarity starts here.</span></div></div>;
+}
