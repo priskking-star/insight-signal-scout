@@ -5,7 +5,7 @@ import { getSession, clientIp, userAgent, currentUser, logError, SESSION_TTL_SEC
 import { issueChallenge, verifyChallenge } from "./server/captcha.server";
 import { sendCode, checkCode, isBlockedLineType } from "./server/sms.server";
 import { toE164 } from "./phone";
-import { otpDecision, OTP_RULES } from "./limits";
+import { OTP_RULES } from "./limits";
 
 type Result<T = {}> = ({ ok: true } & T) | { ok: false; error: string; retryAfterSec?: number };
 
@@ -23,16 +23,6 @@ const captcha = { challenge: z.string().max(300), nonce: z.string().max(40) };
 
 async function dispatch(phone: string, purpose: string): Promise<Result<{ cooldownSec: number }>> {
   const ip = clientIp();
-  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const [{ data: byPhone }, { data: byIp }] = await Promise.all([
-    supabaseAdmin.from("otp_requests").select("created_at").eq("phone_e164", phone).gte("created_at", since),
-    supabaseAdmin.from("otp_requests").select("created_at").eq("ip", ip).gte("created_at", since),
-  ]);
-  const d = otpDecision(
-    { phoneTimes: (byPhone ?? []).map((r) => Date.parse(r.created_at)), ipTimes: (byIp ?? []).map((r) => Date.parse(r.created_at)) },
-    Date.now(),
-  );
-  if (!d.ok) return { ok: false, error: d.reason, retryAfterSec: d.retryAfterSec };
   try {
     if (await isBlockedLineType(phone)) return { ok: false, error: "This type of phone number (VoIP/virtual) is not supported. Please use a mobile number." };
     await sendCode(phone);

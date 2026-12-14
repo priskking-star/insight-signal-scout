@@ -5,5 +5,5 @@
 - [ ] Verify browser flows, server communication, tests and build checks.
 - [ ] SMS delivery and real phone sign-in: waiting for SMS provider credentials (Twilio connection skipped).
 - [x] Profile fields: keep minimal (display name only).
-- [ ] Shared request limits: waiting for approval of custom limiting trade-off.
+- [x] Request limits: rely on Twilio Verify provider protections (user choice).
 - [ ] Supply installation/deployment/security and testing instructions.
