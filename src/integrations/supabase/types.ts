@@ -306,7 +306,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      admin_account_usage: {
+        Args: { p_user_ids: string[] }
+        Returns: {
+          requests7d: number
+          user_id: string
+        }[]
+      }
+      admin_statistics: { Args: Record<PropertyKey, never>; Returns: Json }
+      reserve_analysis_usage: { Args: { p_user_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

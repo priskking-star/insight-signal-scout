@@ -1,0 +1,1 @@
+GRANT ALL ON public.app_users, public.otp_requests, public.sessions, public.conversations, public.messages, public.ai_usage, public.system_errors, public.admins, public.app_settings TO service_role;
