@@ -13,7 +13,7 @@ export async function extractRequest(request:Request){
   if(file.name.toLowerCase().endsWith('.pdf')){
    const bytes=new Uint8Array(await file.arrayBuffer());if(String.fromCharCode(...bytes.slice(0,4))!=='%PDF')return apiError(415,'That file is not a valid PDF.');
    const {extractText,getDocumentProxy}=await import('unpdf');
-   const pdf=await getDocumentProxy(bytes);try{const result=await extractText(pdf,{mergePages:true});text=result.text;}finally{await pdf.destroy();}
+   const pdf=await getDocumentProxy(bytes);try{const result=await extractText(pdf,{mergePages:true});text=result.text;}finally{await pdf.loadingTask.destroy();}
   }else{text=await file.text();if(text.includes('\u0000'))return apiError(415,'That file looks binary, not text.');}
  }catch{return apiError(422,'Could not read that file. It may be damaged, encrypted or unsupported.');}
  text=text.trim();if(!text)return apiError(422,'No readable text found. Scanned PDFs need OCR before upload.');

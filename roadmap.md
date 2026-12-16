@@ -1,4 +1,5 @@
 # Veritas AI
+- [x] Fix AI Gateway request/event contract and PDF disposal errors; regression tests and public browser checks passed.
 - [ ] Finish landing, phone registration/login/verification, workspace, dashboard and settings.
 - [ ] Connect authenticated AI streaming, history, saved responses and text extraction.
 - [ ] Finish administrator controls without private-content access.

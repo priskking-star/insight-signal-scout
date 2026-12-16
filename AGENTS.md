@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Server integration contracts
+- Responses calls omit `store`; the Gateway owns retention and rejects this request field.
+- Handle thrown Gateway errors around stream iteration; only compare native events the SDK delivers.
+- Dispose unpdf documents with `pdf.loadingTask.destroy()` in `finally`, including extraction failures.

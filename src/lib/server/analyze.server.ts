@@ -38,12 +38,13 @@ export async function analyzeRequest(request: Request) {
   send({type:'meta',conversationId:cid,questionId:questionRow.id});
   let full='',inputTokens=0,outputTokens=0,completed=false;
   try{
-   const events=await streamResponse({model:'openai/gpt-6.1-sol',instructions:SYSTEM_PROMPT,input,store:false});
+   const events=await streamResponse({model:'openai/gpt-6.1-sol',instructions:SYSTEM_PROMPT,input});
    for await(const ev of events){
     if(ev.type==='response.output_text.delta'){full+=ev.delta;send({type:'delta',text:ev.delta});}
     else if(ev.type==='response.refusal.delta'){full+=ev.delta;send({type:'delta',text:ev.delta});}
     else if(ev.type==='response.completed'){completed=true;inputTokens=ev.response.usage?.input_tokens ?? 0;outputTokens=ev.response.usage?.output_tokens ?? 0;}
-    else if(ev.type==='response.failed'||ev.type==='response.incomplete'||ev.type==='error'){throw new Error('AI response did not complete.');}
+    // The SDK throws GatewayError for error and response.failed frames.
+    else if(ev.type==='response.incomplete'){throw new Error('AI response did not complete.');}
    }
    if(!completed||!full.trim())throw new Error('No completed answer received.');
    const {data:m,error}=await supabaseAdmin.from('messages').insert({conversation_id:cid,user_id:user.id,role:'assistant',content:full}).select('id').single();if(error)throw error;
