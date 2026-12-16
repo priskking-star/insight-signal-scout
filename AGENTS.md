@@ -33,3 +33,4 @@ use the editor.
 - Responses calls omit `store`; the Gateway owns retention and rejects this request field.
 - Handle thrown Gateway errors around stream iteration; only compare native events the SDK delivers.
 - Dispose unpdf documents with `pdf.loadingTask.destroy()` in `finally`, including extraction failures.
+- SMS verification uses eSMS Verify through its custom connector gateway; store only the verification ID and expiry in the encrypted pending session, never an OTP or sandbox code.

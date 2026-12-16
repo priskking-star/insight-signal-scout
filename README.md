@@ -21,6 +21,14 @@ npm i
 npm run dev
 ```
 
+## SMS verification
+
+Veritas AI uses eSMS Africa's managed eSMS Verify service for phone registration and login. The server starts and checks verifications through the project's eSMS Africa connector; one-time codes and test sandbox codes are never stored or returned to the browser. Resends use the existing eSMS verification, and the pending verification ID stays in the encrypted session cookie.
+
+Optional server configuration:
+- `ESMS_VERIFY_APP_ID`: an eSMS Verify App ID for its configured brand, template, country allow-list and code policy.
+- `ESMS_SENDER_ID`: an approved sender ID for inline verification requests where the destination requires one.
+
 ## Built with
 
 - TanStack Start

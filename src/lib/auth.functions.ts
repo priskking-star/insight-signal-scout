@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSession, clientIp, userAgent, currentUser, logError, SESSION_TTL_SECONDS } from "./server/session.server";
 import { issueChallenge, verifyChallenge } from "./server/captcha.server";
-import { sendCode, checkCode, isBlockedLineType } from "./server/sms.server";
+import { sendCode, checkCode, resendCode, type CodeCheck } from "./server/sms.server";
 import { toE164 } from "./phone";
 import { OTP_RULES } from "./limits";
 
@@ -21,20 +21,24 @@ export const getPending = createServerFn({ method: "GET" }).handler(async () => 
 
 const captcha = { challenge: z.string().max(300), nonce: z.string().max(40) };
 
-async function dispatch(phone: string, purpose: string): Promise<Result<{ cooldownSec: number }>> {
+async function dispatch(
+  phone: string,
+  purpose: string,
+  existingVerificationId?: string,
+): Promise<Result<{ cooldownSec: number; verificationId: string; expiresAt: string }>> {
   const ip = clientIp();
+  let verification: { verificationId: string; expiresAt: string };
   try {
-    if (await isBlockedLineType(phone)) return { ok: false, error: "This type of phone number (VoIP/virtual) is not supported. Please use a mobile number." };
-    await sendCode(phone);
+    verification = existingVerificationId ? await resendCode(existingVerificationId) : await sendCode(phone);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await supabaseAdmin.from("otp_requests").insert({ phone_e164: phone, ip, purpose, status: "failed" });
     await logError("sms", msg);
-    if (msg === "SMS_NOT_CONFIGURED") return { ok: false, error: "SMS verification is not configured yet. The site owner must add SMS provider credentials." };
+    if (msg === "SMS_NOT_CONFIGURED") return { ok: false, error: "SMS verification is not configured yet. The site owner must connect eSMS Africa." };
     return { ok: false, error: "We couldn't send a code to this number. Check it and try again." };
   }
   await supabaseAdmin.from("otp_requests").insert({ phone_e164: phone, ip, purpose, status: "sent" });
-  return { ok: true, cooldownSec: OTP_RULES.resendCooldownSec };
+  return { ok: true, cooldownSec: OTP_RULES.resendCooldownSec, ...verification };
 }
 
 export const requestOtp = createServerFn({ method: "POST" })
@@ -65,7 +69,17 @@ export const requestOtp = createServerFn({ method: "POST" })
     const r = await dispatch(phone, data.purpose);
     if (!r.ok) return r;
     const s = await getSession();
-    await s.update({ ...s.data, pending: { phone, purpose: data.purpose, country: data.country.toUpperCase(), ...(data.name ? { name: data.name } : {}) } });
+    await s.update({
+      ...s.data,
+      pending: {
+        phone,
+        purpose: data.purpose,
+        country: data.country.toUpperCase(),
+        verificationId: r.verificationId,
+        expiresAt: r.expiresAt,
+        ...(data.name ? { name: data.name } : {}),
+      },
+    });
     return { ok: true, phone, cooldownSec: r.cooldownSec };
   });
 
@@ -75,8 +89,11 @@ export const resendOtp = createServerFn({ method: "POST" })
     if (!(await verifyChallenge(data.challenge, data.nonce))) return { ok: false, error: "Security check failed. Please try again." };
     const s = await getSession();
     const p = s.data.pending;
-    if (!p) return { ok: false, error: "Your verification session expired. Start again." };
-    return dispatch(p.phone, p.purpose);
+    if (!p?.verificationId) return { ok: false, error: "Your verification session expired. Start again." };
+    const r = await dispatch(p.phone, p.purpose, p.verificationId);
+    if (!r.ok) return r;
+    await s.update({ ...s.data, pending: { ...p, verificationId: r.verificationId, expiresAt: r.expiresAt } });
+    return { ok: true, cooldownSec: r.cooldownSec };
   });
 
 export const verifyOtp = createServerFn({ method: "POST" })
@@ -84,7 +101,7 @@ export const verifyOtp = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Result<{ isNew: boolean }>> => {
     const s = await getSession();
     const p = s.data.pending;
-    if (!p) return { ok: false, error: "Your verification session expired. Start again." };
+    if (!p?.verificationId) return { ok: false, error: "Your verification session expired. Start again." };
     const { data: last } = await supabaseAdmin
       .from("otp_requests")
       .select("id, attempts, status, created_at")
@@ -93,18 +110,22 @@ export const verifyOtp = createServerFn({ method: "POST" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (!last || Date.now() - Date.parse(last.created_at) > 10 * 60_000) return { ok: false, error: "This code has expired. Request a new one." };
+    const expiresAt = Date.parse(p.expiresAt);
+    if (!last || !Number.isFinite(expiresAt) || Date.now() > expiresAt) return { ok: false, error: "This code has expired. Request a new one." };
     if (last.attempts >= OTP_RULES.maxVerifyAttempts) return { ok: false, error: "Too many incorrect attempts. Request a new code." };
     await supabaseAdmin.from("otp_requests").update({ attempts: last.attempts + 1 }).eq("id", last.id);
-    let approved = false;
+    let check: CodeCheck;
     try {
-      approved = await checkCode(p.phone, data.code);
+      check = await checkCode(p.verificationId, data.code);
     } catch (e) {
       await logError("sms-verify", e instanceof Error ? e.message : String(e));
       return { ok: false, error: "Verification service unavailable. Try again shortly." };
     }
-    if (!approved) {
-      const left = OTP_RULES.maxVerifyAttempts - last.attempts - 1;
+    if (check.status === "expired" || check.status === "canceled") return { ok: false, error: "This code has expired. Request a new one." };
+    if (check.status === "failed") return { ok: false, error: "Too many incorrect attempts. Request a new code." };
+    if (check.status !== "approved") {
+      const localLeft = OTP_RULES.maxVerifyAttempts - last.attempts - 1;
+      const left = check.attemptsRemaining ?? localLeft;
       return { ok: false, error: left > 0 ? `Incorrect code. ${left} attempt${left === 1 ? "" : "s"} left.` : "Too many incorrect attempts. Request a new code." };
     }
     await supabaseAdmin.from("otp_requests").update({ status: "verified" }).eq("id", last.id);

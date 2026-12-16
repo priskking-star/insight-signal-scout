@@ -4,7 +4,7 @@
 - [ ] Connect authenticated AI streaming, history, saved responses and text extraction.
 - [ ] Finish administrator controls without private-content access.
 - [ ] Verify browser flows, server communication, tests and build checks.
-- [ ] SMS delivery and real phone sign-in: waiting for SMS provider credentials (Twilio connection skipped).
+- [ ] SMS delivery: eSMS Africa is connected; live phone sign-in still needs an end-to-end test with the user's real number.
 - [x] Profile fields: keep minimal (display name only).
-- [x] Request limits: rely on Twilio Verify provider protections (user choice).
+- [x] Request limits: rely on eSMS Verify provider protections (user choice).
 - [ ] Supply installation/deployment/security and testing instructions.
